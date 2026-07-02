@@ -6,8 +6,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Upload, Image as ImageIcon, FileText, X } from 'lucide-react'
-
-import { cn } from '@/lib/utils'
+import { cn, parsePDFFile } from '@/lib/utils'
 import {
   Form,
   FormControl,
@@ -17,6 +16,14 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { voiceOptions, voiceCategories, DEFAULT_VOICE } from '@/lib/constants'
+import { BookUploadFormValues } from '@/types'
+import { useAuth } from '@clerk/nextjs'
+import { toast } from 'sonner'
+import { checkBookExists, createBook, saveBookSegments } from '@/lib/actions/book.actions'
+import { upload } from '@vercel/blob/client'
+import { title } from 'process'
+
+
 
 // Define validation schema using Zod
 const formSchema = z.object({
@@ -79,12 +86,12 @@ const LoadingOverlay = ({ status }: { status: string }) => {
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
             />
           </svg>
-          <div className="loading-title">Generating Interview</div>
+          <div className="loading-title">Synthesizing Your Book</div>
           <div className="loading-progress">
             <div className="loading-progress-item">
               <span className="loading-progress-status" />
               <span className="text-[var(--text-secondary)] font-medium">
-                {status || 'Uploading and processing PDF...'}
+                {status || 'Please wait while we process your PDF and prepare your interactive literary experience'}
               </span>
             </div>
           </div>
@@ -95,12 +102,14 @@ const LoadingOverlay = ({ status }: { status: string }) => {
 }
 
 const UploadForm = () => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const { userId } = useAuth();
   const router = useRouter()
   const pdfInputRef = useRef<HTMLInputElement>(null)
   const coverInputRef = useRef<HTMLInputElement>(null)
 
   const [loadingStatus, setLoadingStatus] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Initialize Form
   const form = useForm<FormValues>({
@@ -114,17 +123,103 @@ const UploadForm = () => {
     },
   })
 
-  // Watch file fields for conditional rendering in dropzone
+
+  //watch() lets you listen to changes in a form field in real time without submitting the form. Whenever the value of pdfFile or coverImage changes, the component re-renders and these variables get the latest value.
   const pdfFile = form.watch('pdfFile')
   const coverImage = form.watch('coverImage')
 
   // Submit Handler
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = async (data: FormValues) => {
+    if (!userId) {
+      toast.error("User is not logged in"); //A toast is a small notification message that appears on the screen for a few seconds and then disappears automatically.
+      return;
+    }
+
+
+
     setIsSubmitting(true)
-    console.log('Form values submitted:', values)
-    
+    console.log('Form values submitted:', data)
+
     // Simulate compilation steps for a premium experience
     try {
+      const existsCheck = await checkBookExists(data.title);
+      if (existsCheck.exists && existsCheck.data) {
+        toast.info("Book with same title already exists");
+        form.reset();
+        router.push(`/book/${existsCheck.data.slug}`)
+        return;
+      }
+      const fileTitle = data.title.replace(/\s+/g, '-').toLowerCase();
+      const pdfFile = data.pdfFile;
+
+      const parsedPDF = await parsePDFFile(pdfFile);
+
+      if (parsedPDF.content.length === 0) {
+        toast.error("Failed to parse the pdf, Please try again with different file...");
+        return;
+      }
+
+
+      const uploadPdfBlob = await upload(fileTitle, pdfFile, {
+        access: 'public',
+        handleUploadUrl: '/api/upload',
+        contentType: 'application/pdf'
+      });
+
+      let coverUrl: string;
+
+      if (data.coverImage) {
+        const coverFile = data.coverImage;
+        const uploadCoverBlob = await upload(`${fileTitle}_cover.png`, coverFile, {
+          access: 'public',
+          handleUploadUrl: '/api/upload',
+          contentType: coverFile.type || 'image/jpeg'
+        });
+        coverUrl = uploadCoverBlob.url;
+      }else{
+        const response = await fetch(parsedPDF.cover);
+        const blob = await response.blob();
+
+        const uploadedCoverBlob = await upload(`${fileTitle}_cover.png`,blob,{
+          access: 'public',
+          handleUploadUrl: '/api/upload',
+          contentType: 'image/jpeg'
+        });
+        coverUrl = uploadedCoverBlob.url;
+      }
+      const book = await createBook({
+        clerkId: userId,
+        title: data.title,
+        author: data.author,
+        persona: data.voice,
+        fileURL: uploadPdfBlob.url,
+        fileBlobKey: uploadPdfBlob.url,
+        coverURL: coverUrl,
+        coverBlobKey: coverUrl,
+        fileSize: pdfFile.size,
+      })
+
+      if ('alreadyExists' in book && book.alreadyExists && book.data) {
+        toast.info("Book with same title already exists");
+        form.reset()
+        router.push(`/book/${book.data.slug}`);
+        return;
+      }
+
+      if (!book.success || !book.data) {
+        toast.error("Failed to create book in database.");
+        setIsSubmitting(false);
+        return;
+      }
+      const segment = await saveBookSegments(book.data._id, userId, parsedPDF.content);
+      if(!segment.success){
+        toast.error("Failed to save book segment");
+        throw new Error("Failed to save the book segment");
+      }
+
+      form.reset();
+      router.push('/');
+      
       setLoadingStatus('Uploading book PDF...')
       await new Promise((resolve) => setTimeout(resolve, 1500))
 
@@ -136,11 +231,15 @@ const UploadForm = () => {
 
       setLoadingStatus('Finalizing synthesis...')
       await new Promise((resolve) => setTimeout(resolve, 1000))
-      
+
       router.push('/')
     } catch (error) {
       console.error(error)
+      toast.error("Failed to upload book. Please try again.")
       setIsSubmitting(false)
+    }
+    finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -164,7 +263,7 @@ const UploadForm = () => {
     <div className="new-book-wrapper">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-          
+
           {/* 1. PDF File Upload */}
           <FormField
             control={form.control}

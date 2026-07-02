@@ -1,8 +1,10 @@
 import HeroSection from "@/components/HeroSection"
 import BookCard from "@/components/BookCard"
-import { sampleBooks } from "@/lib/constants"
+import { getAllBooks } from "@/lib/actions/book.actions"
 
-export default function Home() {
+export default async function Home() {
+  const bookResults=await getAllBooks()
+  const books = bookResults.success ? bookResults.data ?? []:[]
   return (
     <>
        <HeroSection/>
@@ -10,7 +12,7 @@ export default function Home() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
           
-          {sampleBooks.map((book) => (
+          {books.map((book) => (
             <BookCard
               key={book._id}
               title={book.title}

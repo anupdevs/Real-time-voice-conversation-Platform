@@ -9,20 +9,32 @@ import { TextSegment } from "@/types";
 import { exists } from "fs";
 import { success } from "zod";
 
-export const getAllBooks=async()=>{
-   try{
+export const getAllBooks = async (query?: string) => {
+   try {
      await connectToDatabase();
-     const books=await Book.find().sort({createdAt: -1}).lean();
-     return{
+     
+     let filter = {};
+     if (query && query.trim() !== "") {
+       const escapedQuery = query.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+       filter = {
+         $or: [
+           { title: { $regex: escapedQuery, $options: "i" } },
+           { author: { $regex: escapedQuery, $options: "i" } }
+         ]
+       };
+     }
+
+     const books = await Book.find(filter).sort({createdAt: -1}).lean();
+     return {
       success: true,
       data: serializeData(books)
      }
 
-   }catch(e){
-    console.log('Error connecting to the database',e);
-    return{
-          success: false, error: e
-    }
+   } catch(e) {
+     console.log('Error connecting to the database', e);
+     return {
+       success: false, error: e
+     }
    }
 }
 

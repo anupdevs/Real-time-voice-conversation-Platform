@@ -116,3 +116,63 @@ export const saveBookSegments = async (bookId: string, clerkId: string, segments
     return { success: false, error: e };
   }
 }
+
+export const getBookBySlug = async (slug: string) => {
+  try {
+    await connectToDatabase();
+    const book = await Book.findOne({ slug }).lean();
+    if (!book) {
+      return {
+        success: false,
+        error: "Book not found",
+      };
+    }
+    return {
+      success: true,
+      data: serializeData(book),
+    };
+  } catch (e) {
+    console.error("Error fetching book by slug", e);
+    return {
+      success: false,
+      error: e,
+    };
+  }
+};
+
+export const searchBookSegments = async (bookId: string, query: string, limit: number = 3) => {
+  try {
+    await connectToDatabase();
+    
+    // Attempt full-text search first using the text index on content
+    let segments = await BookSegment.find(
+      { bookId, $text: { $search: query } },
+      { score: { $meta: "textScore" } }
+    )
+    .sort({ score: { $meta: "textScore" } })
+    .limit(limit)
+    .lean();
+
+    // Fallback to simple regex matching if no results found or text search fails
+    if (!segments || segments.length === 0) {
+      segments = await BookSegment.find({
+        bookId,
+        content: { $regex: query, $options: "i" }
+      })
+      .limit(limit)
+      .lean();
+    }
+
+    return {
+      success: true,
+      data: serializeData(segments),
+    };
+  } catch (e) {
+    console.error("Error searching book segments:", e);
+    return {
+      success: false,
+      error: e,
+      data: [],
+    };
+  }
+};

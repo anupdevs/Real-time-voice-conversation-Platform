@@ -1,5 +1,6 @@
 import React from "react";
 import { BookCardProps } from "@/types";
+import Link from "next/link";
 
 const BookCard = ({
   title,
@@ -31,9 +32,11 @@ const BookCard = ({
           {slug}
         </p>
 
-        <button className="mt-4 w-full bg-[#212a3b] text-white py-2 rounded-lg hover:bg-[#3d485e] transition">
-          View Book
-        </button>
+        <Link href={`/books/${slug}`}>
+          <button className="mt-4 w-full bg-[#212a3b] text-white py-2 rounded-lg hover:bg-[#3d485e] transition cursor-pointer">
+            View Book
+          </button>
+        </Link>
       </div>
     </div>
   );

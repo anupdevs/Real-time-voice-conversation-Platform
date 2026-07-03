@@ -4,6 +4,8 @@ import SearchInput from "@/components/SearchInput";
 import { getAllBooks } from "@/lib/actions/book.actions";
 import { Suspense } from "react";
 
+export const dynamic = "force-dynamic";
+
 interface HomeProps {
   searchParams: Promise<{ query?: string }>;
 }

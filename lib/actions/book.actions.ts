@@ -8,6 +8,7 @@ import Book from "@/database/models/book.model";
 import { TextSegment } from "@/types";
 import { exists } from "fs";
 import { success } from "zod";
+import { revalidatePath } from "next/cache";
 
 export const getAllBooks = async (query?: string) => {
    try {
@@ -116,6 +117,7 @@ export const saveBookSegments = async (bookId: string, clerkId: string, segments
     await Book.findByIdAndUpdate(bookId, { totalSegments: segments.length });
 
     console.log('Book segment saved successfully');
+    revalidatePath('/');
     return { success: true };
   }
   catch (e) {

@@ -10,14 +10,15 @@ import { exists } from "fs";
 import { success } from "zod";
 import { revalidatePath } from "next/cache";
 
-export const getAllBooks = async (query?: string) => {
+export const getAllBooks = async (clerkId: string, query?: string) => {
    try {
      await connectToDatabase();
      
-     let filter = {};
+     let filter: any = { clerkId };
      if (query && query.trim() !== "") {
        const escapedQuery = query.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
        filter = {
+         clerkId,
          $or: [
            { title: { $regex: escapedQuery, $options: "i" } },
            { author: { $regex: escapedQuery, $options: "i" } }
@@ -39,27 +40,29 @@ export const getAllBooks = async (query?: string) => {
    }
 }
 
-export const checkBookExists = async(title:string)=>{
-  try{
+export const checkBookExists = async (title: string, clerkId: string) => {
+  try {
     await connectToDatabase();
-    const slug = generateSlug(title);
+    const escapedTitle = title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingBook = await Book.findOne({
+      title: { $regex: new RegExp(`^${escapedTitle}$`, 'i') },
+      clerkId
+    }).lean();
 
-    const existingBook = await Book.findOne({slug}).lean();
-
-    if(existingBook){
+    if (existingBook) {
       return {
         exists: true,
         data: serializeData(existingBook)
       }
     }
-    return{
+    return {
       exists: false
     }
   }
-  catch(e){
+  catch (e) {
     console.error("Error checking if book exists", e);
     return {
-    exists: false,
+      exists: false,
       error: e,
     }
   }
@@ -69,10 +72,11 @@ export const createBook = async (data: CreateBook) => {
   try {
     await connectToDatabase();
 
-    const slug = generateSlug(data.title); // used to convert book title into URL friendly unique string
-
-
-    const existingBook = await Book.findOne({ slug }).lean();
+    const escapedTitle = data.title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingBook = await Book.findOne({
+      title: { $regex: new RegExp(`^${escapedTitle}$`, 'i') },
+      clerkId: data.clerkId
+    }).lean();
 
     if (existingBook) {
       return {
@@ -81,6 +85,18 @@ export const createBook = async (data: CreateBook) => {
         alreadyExists: true,
       }
     }
+
+    const baseSlug = generateSlug(data.title);
+    let slug = baseSlug;
+
+    // Ensure slug uniqueness globally in database:
+    let slugExists = await Book.findOne({ slug }).lean();
+    while (slugExists) {
+      const suffix = Math.random().toString(36).substring(2, 6);
+      slug = `${baseSlug}-${suffix}`;
+      slugExists = await Book.findOne({ slug }).lean();
+    }
+
     const book = await Book.create({ ...data, slug, totalSegments: 0 });
 
     return {
@@ -131,10 +147,10 @@ export const saveBookSegments = async (bookId: string, clerkId: string, segments
   }
 }
 
-export const getBookBySlug = async (slug: string) => {
+export const getBookBySlug = async (slug: string, clerkId: string) => {
   try {
     await connectToDatabase();
-    const book = await Book.findOne({ slug }).lean();
+    const book = await Book.findOne({ slug, clerkId }).lean();
     if (!book) {
       return {
         success: false,

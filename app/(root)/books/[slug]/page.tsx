@@ -16,9 +16,9 @@ export default async function BookDetailsPage({ params }: PageProps) {
     redirect("/sign-in");
   }
 
-  // 2. Fetch the book from the database using getBookBySlug(slug)
+  // 2. Fetch the book from the database using getBookBySlug(slug, userId)
   const { slug } = await params;
-  const result = await getBookBySlug(slug);
+  const result = await getBookBySlug(slug, userId);
 
   // 3. Redirect to / if not found
   if (!result.success || !result.data) {

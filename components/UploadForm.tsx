@@ -142,11 +142,11 @@ const UploadForm = () => {
 
     // Simulate compilation steps for a premium experience
     try {
-      const existsCheck = await checkBookExists(data.title);
+      const existsCheck = await checkBookExists(data.title, userId);
       if (existsCheck.exists && existsCheck.data) {
         toast.info("Book with same title already exists");
         form.reset();
-        router.push(`/book/${existsCheck.data.slug}`)
+        router.push(`/books/${existsCheck.data.slug}`)
         return;
       }
       const fileTitle = data.title.replace(/\s+/g, '-').toLowerCase();
@@ -202,7 +202,7 @@ const UploadForm = () => {
       if ('alreadyExists' in book && book.alreadyExists && book.data) {
         toast.info("Book with same title already exists");
         form.reset()
-        router.push(`/book/${book.data.slug}`);
+        router.push(`/books/${book.data.slug}`);
         return;
       }
 

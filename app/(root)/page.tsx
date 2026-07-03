@@ -3,6 +3,8 @@ import BookCard from "@/components/BookCard";
 import SearchInput from "@/components/SearchInput";
 import { getAllBooks } from "@/lib/actions/book.actions";
 import { Suspense } from "react";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +13,15 @@ interface HomeProps {
 }
 
 export default async function Home({ searchParams }: HomeProps) {
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
   const resolvedSearchParams = await searchParams;
   const query = resolvedSearchParams.query || "";
 
-  const bookResults = await getAllBooks(query);
+  const bookResults = await getAllBooks(userId, query);
   const books = bookResults.success ? bookResults.data ?? [] : [];
 
   return (

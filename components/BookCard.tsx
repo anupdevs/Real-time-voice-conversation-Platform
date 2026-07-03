@@ -11,11 +11,11 @@ const BookCard = ({
   return (
     <div className="bg-white rounded-2xl shadow-md overflow-hidden hover:scale-105 transition duration-300">
       
-      <div className="h-72 w-full">
+      <div className="h-56 sm:h-72 w-full bg-stone-50 flex items-center justify-center p-3">
         <img
           src={coverURL}
           alt={title}
-          className="h-full w-full object-contain"
+          className="h-full w-full object-contain shadow-sm"
         />
       </div>
 

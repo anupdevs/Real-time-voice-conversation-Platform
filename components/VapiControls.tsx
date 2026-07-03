@@ -11,20 +11,16 @@ import {useRouter} from "next/navigation";
 import {useEffect} from "react";
 
 const VapiControls = ({ book }: { book: IBook }) => {
-    const { status, isActive, messages, currentMessage, currentUserMessage, duration, start, stop, clearError, limitError, isBillingError, maxDurationSeconds } = useVapi(book)
+    const { status, isActive, messages, currentMessage, currentUserMessage, duration, start, stop, clearError, limitError, maxDurationSeconds } = useVapi(book)
     const router = useRouter();
 
     useEffect(() => {
         if (limitError) {
             toast.error(limitError);
-            if (isBillingError) {
-                router.push("/subscriptions");
-            } else {
-                router.push("/");
-            }
+            router.push("/");
             clearError();
         }
-    }, [isBillingError, limitError, router, clearError]);
+    }, [limitError, router, clearError]);
 
     const formatDuration = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -50,7 +46,7 @@ const VapiControls = ({ book }: { book: IBook }) => {
             <div className="max-w-4xl mx-auto flex flex-col gap-8">
                 {/* Header Card */}
                 <div className="vapi-header-card">
-                    <div className="vapi-cover-wrapper">
+                    <div className="vapi-cover-wrapper flex justify-center w-full sm:w-auto">
                         <Image
                             src={book.coverURL || "/images/book-placeholder.png"}
                             alt={book.title}
@@ -77,7 +73,7 @@ const VapiControls = ({ book }: { book: IBook }) => {
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-4 flex-1">
+                    <div className="flex flex-col gap-4 flex-1 items-center sm:items-start text-center sm:text-left">
                         <div>
                             <h1 className="text-2xl sm:text-3xl font-bold font-serif text-[#212a3b] mb-1">
                                 {book.title}
@@ -85,7 +81,7 @@ const VapiControls = ({ book }: { book: IBook }) => {
                             <p className="text-[#3d485e] font-medium">by {book.author}</p>
                         </div>
 
-                        <div className="flex flex-wrap gap-3">
+                        <div className="flex flex-wrap gap-3 justify-center sm:justify-start">
                             <div className="vapi-status-indicator">
                                 <span className={`vapi-status-dot ${statusDisplay.color}`} />
                                 <span className="vapi-status-text">{statusDisplay.label}</span>

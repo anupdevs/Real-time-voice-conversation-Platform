@@ -7,10 +7,10 @@ export default async function Home() {
   const books = bookResults.success ? bookResults.data ?? [] : [];
 
   return (
-    <>
+    <main className="flex-1 flex flex-col py-6 px-4 sm:py-10 sm:px-8 max-w-[1700px] mx-auto w-full gap-6 sm:gap-10">
       <HeroSection />
-      <div className="mx-auto px-6 py-10">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+      <div className="w-full">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
           {books.map((book: any) => (
             <BookCard
               key={book._id}
@@ -22,6 +22,6 @@ export default async function Home() {
           ))}
         </div>
       </div>
-    </>
+    </main>
   );
 }
